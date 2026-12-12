@@ -1,4 +1,8 @@
-from board.exceptions import NonEmptySlotAllocation
+from board.exceptions import (
+    NegativePlacementNotAllowed,
+    NonEmptySlotAllocation,
+    OutOfRangePlacement,
+)
 from tetromino.piece import Piece
 
 
@@ -14,6 +18,11 @@ class Board:
         return True
 
     def allocate(self, pos: tuple[int, int]):
+        if (pos[0] > 20) or (pos[1] > 10):
+            raise OutOfRangePlacement
+        if (pos[0] < 0) or (pos[1] < 0):
+            raise NegativePlacementNotAllowed
+
         slot = self.matrix[pos[0]][pos[1]]
         if not slot:
             self.matrix[pos[0]][pos[1]] = 1
@@ -22,6 +31,10 @@ class Board:
         # todo : out_of_the_board_allocation_exception
 
     def dislocate(self, pos: tuple[int, int]):
+        if (pos[0] > 20) or (pos[1] > 10):
+            raise OutOfRangePlacement
+        if (pos[0] < 0) or (pos[1] < 0):
+            raise NegativePlacementNotAllowed
         self.matrix[pos[0]][pos[1]] = 0
 
     def generate_tetromino(self, tetrominoe: str, pos: tuple[int, int]) -> int:

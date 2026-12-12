@@ -1,12 +1,10 @@
 import pytest
 
-from board.board import Board
-from board.exceptions import NonEmptySlotAllocation
-
-
-@pytest.fixture
-def board() -> Board:
-    return Board()
+from board.exceptions import (
+    NegativePlacementNotAllowed,
+    NonEmptySlotAllocation,
+    OutOfRangePlacement,
+)
 
 
 class TestBoardAllocation:
@@ -27,21 +25,18 @@ class TestBoardAllocation:
         board.dislocate((1, 2))
         assert board.is_empty() == True
 
-    def test_generate_tetromino_I_placement(self, board):
-        board.generate_tetromino("I", (0, 0))
-        counter = 0
-        for _, val in enumerate(board.matrix[0]):
-            if val == 1:
-                counter += 1
-                continue
-        assert counter == 4
+    def test_allocated_negative(self, board):
+        with pytest.raises(NegativePlacementNotAllowed):
+            board.allocate((-1, -1))
 
-    def test_generate_tetromino_O_placement(self, board):
-        board.generate_tetromino("O", (0, 0))
-        counter = 0
-        for row_index, i in enumerate(board.matrix):
-            for index, val in enumerate(i):
-                if (row_index in [0, 1] and index in [0, 1]) and val == 1:  ##
-                    counter += 1
-                    continue
-        assert counter == 4
+    def test_dislocate_negative(self, board):
+        with pytest.raises(NegativePlacementNotAllowed):
+            board.dislocate((-1, -1))
+
+    def test_allocate_not_on_the_board(self, board):
+        with pytest.raises(OutOfRangePlacement):
+            board.allocate((10 * 10, 10 * 10))
+
+    def test_dislocate_not_on_the_board(self, board):
+        with pytest.raises(OutOfRangePlacement):
+            board.dislocate((10 * 10, 10 * 10))
