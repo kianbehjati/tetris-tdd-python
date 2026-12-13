@@ -3,6 +3,7 @@ from board.exceptions import (
     NonEmptySlotAllocation,
     OutOfRangePlacement,
 )
+from tetromino.exceptions import UnknownTetrominoError
 from tetromino.piece import Piece
 
 
@@ -55,4 +56,4 @@ class Board:
             case "s":
                 p.S(pos)
             case _:
-                pass
+                raise UnknownTetrominoError
