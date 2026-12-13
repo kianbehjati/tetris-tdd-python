@@ -2,21 +2,53 @@ lazy import pytest
 
 
 class TestTetromino:
+    def _actual(self, matrix: list[list]) -> list[tuple[int, int]]:
+        actual = [
+            (row, col)
+            for row, line in enumerate(matrix)
+            for col, val in enumerate(line)
+            if val == 1
+        ]
+        return actual
+
     def test_generate_tetromino_I_placement(self, board):
         board.generate_tetromino("I", (0, 0))
-        counter = 0
-        for _, val in enumerate(board.matrix[0]):
-            if val == 1:
-                counter += 1
-                continue
-        assert counter == 4
+        expected = [(0, 0), (0, 1), (0, 2), (0, 3)]
+        actual = self._actual(board.matrix)
+        assert expected == actual
 
     def test_generate_tetromino_O_placement(self, board):
         board.generate_tetromino("O", (0, 0))
-        counter = 0
-        for row_index, i in enumerate(board.matrix):
-            for index, val in enumerate(i):
-                if (row_index in [0, 1] and index in [0, 1]) and val == 1:  ##
-                    counter += 1
-                    continue
-        assert counter == 4
+        expected = [(0, 0), (0, 1), (1, 0), (1, 1)]
+        actual = self._actual(board.matrix)
+        assert expected == actual
+
+    def test_generate_tetromino_L_placement(self, board):
+        board.generate_tetromino("L", (0, 0))
+        expected = [(0, 0), (1, 0), (2, 0), (2, 1)]
+        actual = self._actual(board.matrix)
+        assert expected == actual
+
+    def test_generate_tetromino_J_placement(self, board):
+        board.generate_tetromino("J", (0, 1))
+        expected = [(0, 1), (1, 1), (2, 0), (2, 1)]
+        actual = self._actual(board.matrix)
+        assert expected == actual
+
+    def test_generate_tetromino_T_placement(self, board):
+        board.generate_tetromino("T", (0, 0))
+        expected = [(0, 0), (0, 1), (0, 2), (1, 1)]
+        actual = self._actual(board.matrix)
+        assert expected == actual
+
+    def test_generate_tetromino_Z_placement(self, board):
+        board.generate_tetromino("Z", (0, 0))
+        expected = [(0, 0), (0, 1), (1, 1), (1, 2)]
+        actual = self._actual(board.matrix)
+        assert expected == actual
+
+    def test_generate_tetromino_S_placement(self, board):
+        board.generate_tetromino("S", (0, 1))
+        expected = [(0, 1), (0, 2), (1, 0), (1, 1)]
+        actual = self._actual(board.matrix)
+        assert expected == actual

@@ -32,3 +32,37 @@ class Piece:
                 self.board.allocate((place[0] + counter, place[1] + 1))
             except NonEmptySlotAllocation:
                 print("Collision with an other slot")
+
+    def J(self, place: tuple[int, int]):
+        try:
+            for counter in range(3):
+                self.board.allocate((place[0] + counter, place[1]))
+            self.board.allocate((place[0] + 2, place[1] - 1))
+        except NonEmptySlotAllocation:
+            print("Collision with an other slot")
+
+    def T(self, place: tuple[int, int]):
+        try:
+            for counter in range(3):
+                self.board.allocate((place[0], place[1] + counter))
+            self.board.allocate((place[0] + 1, place[1] + 1))
+        except NonEmptySlotAllocation:
+            print("Collision with an other slot")
+
+    def Z(self, place: tuple[int, int]):
+        try:
+            for counter in range(2):
+                self.board.allocate((place[0], place[1] + counter))
+            for counter in range(1, 3):
+                self.board.allocate((place[0] + 1, place[1] + counter))
+        except NonEmptySlotAllocation:
+            print("Collision with an other slot")
+
+    def S(self, place: tuple[int, int]):
+        try:
+            for counter in range(2):
+                self.board.allocate((place[0], place[1] + counter))
+            self.board.allocate((place[0] + 1, place[1] - 1))
+            self.board.allocate((place[0] + 1, place[1]))
+        except NonEmptySlotAllocation:
+            print("Collision with an other slot")

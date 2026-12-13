@@ -44,5 +44,15 @@ class Board:
                 p.I(pos)
             case "o":
                 p.O(pos)
+            case "l":
+                p.L(pos)
+            case "j":
+                p.J(pos)
+            case "t":
+                p.T(pos)
+            case "z":
+                p.Z(pos)
+            case "s":
+                p.S(pos)
             case _:
                 pass
