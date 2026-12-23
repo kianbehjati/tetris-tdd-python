@@ -155,3 +155,12 @@ class TestBoardFall:
         expected = [(19, 0), (19, 2), (19, 4), (19, 6), (19, 8)]
 
         assert actual == expected
+
+    def test_falling_piece_rotation_T(self, board):
+        board.generate_tetromino("T", (1, 0))
+        board.set_falling_piece([(1, 0), (1, 1), (1, 2), (2, 1)], "T")
+        board.rotate_falling_piece("clockwise")
+        actual = _actual(board.matrix)
+        expected = [(0, 1), (1, 0), (1, 1), (2, 1)]
+
+        assert actual == expected

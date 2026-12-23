@@ -33,6 +33,20 @@ class Board:
         self._falling_piece = piece
         self._falling_piece_direction = direction
 
+    def rotate_falling_piece(self, direction: str):
+        match self._falling_piece.lower():
+            case "t":
+                match self._falling_piece_direction:
+                    case "default":
+                        if direction == "clockwise":
+                            self.dislocate(self._falling_piece_pos[2])
+                            self.allocate(
+                                (
+                                    self._falling_piece_pos[1][0] - 1,
+                                    self._falling_piece_pos[1][1],
+                                ),
+                            )
+
     def is_empty(self) -> bool:
         for row in self.matrix:
             for col in row:
