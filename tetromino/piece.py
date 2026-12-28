@@ -1,68 +1,119 @@
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
 
-from board.exceptions import NonEmptySlotAllocation
+from tetromino.exceptions import UnknownTetrominoError
 
-if TYPE_CHECKING:
-    from board.board import Board
+CLOCKWISE = "clockwise"
+COUNTERCLOCKWISE = "counterclockwise"
+
+# Offsets (row, col) around each piece's pivot in its spawn orientation.
+SHAPES: dict[str, tuple[tuple[int, int], ...]] = {
+    "I": ((0, -1), (0, 0), (0, 1), (0, 2)),
+    "O": ((0, 0), (0, 1), (1, 0), (1, 1)),
+    "T": ((0, -1), (0, 0), (0, 1), (1, 0)),
+    "L": ((-1, 0), (0, 0), (1, 0), (1, 1)),
+    "J": ((-1, 0), (0, 0), (1, 0), (1, -1)),
+    "Z": ((0, -1), (0, 0), (1, 0), (1, 1)),
+    "S": ((0, 0), (0, 1), (1, -1), (1, 0)),
+}
+
+# Offset from the placement position passed to generate_tetromino to the pivot.
+PIVOT_OFFSETS: dict[str, tuple[int, int]] = {
+    "I": (0, 1),
+    "O": (0, 0),
+    "T": (0, 1),
+    "L": (1, 0),
+    "J": (1, 0),
+    "Z": (0, 1),
+    "S": (0, 0),
+}
 
 
-class Piece:
-    def __init__(self, board: Board):
-        self.board = board
+def _kind(kind: str) -> str:
+    normalized = kind.upper()
+    if normalized not in SHAPES:
+        raise UnknownTetrominoError
+    return normalized
 
-    def I(self, place: tuple[int, int]):  # horizontal I
-        for counter in range(4):
-            try:
-                self.board.allocate((place[0], place[1] + counter))
-            except NonEmptySlotAllocation:
-                print("Collision with an other slot")
 
-    def L(self, place: tuple[int, int]):
-        try:
-            for counter in range(3):
-                self.board.allocate((place[0] + counter, place[1]))
-            self.board.allocate((place[0] + 2, place[1] + 1))
-        except NonEmptySlotAllocation:
-            print("Collision with an other slot")
+def spawn_pivot(kind: str, place: tuple[int, int]) -> tuple[int, int]:
+    kind = _kind(kind)
+    row_offset, col_offset = PIVOT_OFFSETS[kind]
+    return place[0] + row_offset, place[1] + col_offset
 
-    def O(self, place: tuple[int, int]):
-        for counter in range(2):
-            try:
-                self.board.allocate((place[0] + counter, place[1]))
-                self.board.allocate((place[0] + counter, place[1] + 1))
-            except NonEmptySlotAllocation:
-                print("Collision with an other slot")
 
-    def J(self, place: tuple[int, int]):
-        try:
-            for counter in range(3):
-                self.board.allocate((place[0] + counter, place[1]))
-            self.board.allocate((place[0] + 2, place[1] - 1))
-        except NonEmptySlotAllocation:
-            print("Collision with an other slot")
+def spawn_cells(kind: str, place: tuple[int, int]) -> list[tuple[int, int]]:
+    pivot = spawn_pivot(kind, place)
+    return [(pivot[0] + row, pivot[1] + col) for row, col in SHAPES[_kind(kind)]]
 
-    def T(self, place: tuple[int, int]):
-        try:
-            for counter in range(3):
-                self.board.allocate((place[0], place[1] + counter))
-            self.board.allocate((place[0] + 1, place[1] + 1))
-        except NonEmptySlotAllocation:
-            print("Collision with an other slot")
 
-    def Z(self, place: tuple[int, int]):
-        try:
-            for counter in range(2):
-                self.board.allocate((place[0], place[1] + counter))
-            for counter in range(1, 3):
-                self.board.allocate((place[0] + 1, place[1] + counter))
-        except NonEmptySlotAllocation:
-            print("Collision with an other slot")
+def rotate_offsets(
+    offsets: tuple[tuple[int, int], ...],
+    direction: str,
+) -> tuple[tuple[int, int], ...]:
+    if direction == CLOCKWISE:
+        return tuple((col, -row) for row, col in offsets)
+    if direction == COUNTERCLOCKWISE:
+        return tuple((-col, row) for row, col in offsets)
+    raise ValueError(f"Unknown rotation direction: {direction!r}")
 
-    def S(self, place: tuple[int, int]):
-        try:
-            for counter in range(2):
-                self.board.allocate((place[0], place[1] + counter))
-            self.board.allocate((place[0] + 1, place[1] - 1))
-            self.board.allocate((place[0] + 1, place[1]))
-        except NonEmptySlotAllocation:
-            print("Collision with an other slot")
+
+def rotate_piece(
+    kind: str,
+    offsets: tuple[tuple[int, int], ...],
+    direction: str,
+) -> tuple[tuple[int, int], ...]:
+    kind = _kind(kind)
+    if direction not in (CLOCKWISE, COUNTERCLOCKWISE):
+        raise ValueError(f"Unknown rotation direction: {direction!r}")
+    if kind == "O":
+        return tuple(offsets)
+    return rotate_offsets(offsets, direction)
+
+
+@dataclass(frozen=True)
+class ActivePiece:
+    kind: str
+    pivot: tuple[int, int]
+    rotation: int = 0
+
+    def __post_init__(self):
+        kind = _kind(self.kind)
+        object.__setattr__(self, "kind", kind)
+        object.__setattr__(self, "rotation", self.rotation % 4)
+
+    @classmethod
+    def from_placement(cls, kind: str, place: tuple[int, int]) -> ActivePiece:
+        kind = _kind(kind)
+        return cls(kind, spawn_pivot(kind, place))
+
+    def offsets(self) -> tuple[tuple[int, int], ...]:
+        offsets = SHAPES[self.kind]
+        if self.kind == "O":
+            return offsets
+        for _ in range(self.rotation):
+            offsets = rotate_offsets(offsets, CLOCKWISE)
+        return offsets
+
+    def cells(self) -> list[tuple[int, int]]:
+        return [
+            (self.pivot[0] + row, self.pivot[1] + col) for row, col in self.offsets()
+        ]
+
+    def rotated(self, direction: str) -> ActivePiece:
+        if direction not in (CLOCKWISE, COUNTERCLOCKWISE):
+            raise ValueError(f"Unknown rotation direction: {direction!r}")
+        if self.kind == "O":
+            return ActivePiece(self.kind, self.pivot, self.rotation)
+        delta = 1 if direction == CLOCKWISE else -1
+        return ActivePiece(
+            self.kind,
+            self.pivot,
+            (self.rotation + delta) % 4,
+        )
+
+    def moved(self, row_delta: int, col_delta: int) -> ActivePiece:
+        return ActivePiece(
+            self.kind,
+            (self.pivot[0] + row_delta, self.pivot[1] + col_delta),
+            self.rotation,
+        )

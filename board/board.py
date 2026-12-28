@@ -5,47 +5,19 @@ from board.exceptions import (
     NonEmptySlotAllocation,
     OutOfRangePlacement,
 )
-from tetromino.exceptions import UnknownTetrominoError
-from tetromino.piece import Piece
+from tetromino.piece import ActivePiece
 
 
 class Board:
     def __init__(self):
         self.matrix: list[list[int]] = [[0 for _ in range(10)] for _ in range(20)]
-        self._falling_piece: str | None = None
-        self._falling_piece_pos: list[tuple[int, int]] | None = None
-        self._falling_piece_direction: str = "default"
-
-    def set_falling_piece(
-        self,
-        pos: list[tuple[int, int]] | None,
-        piece: str | None,
-        direction: str = "default",
-    ):
-        if pos is None and piece is None:
-            self._falling_piece = None
-            self._falling_piece_pos = None
-            return
-
-        if self._falling_piece:
-            raise CantHaveTwoTetrominoesAtSameTime
-        self._falling_piece_pos = pos
-        self._falling_piece = piece
-        self._falling_piece_direction = direction
+        self._active: ActivePiece | None = None
 
     def rotate_falling_piece(self, direction: str):
-        match self._falling_piece.lower():
-            case "t":
-                match self._falling_piece_direction:
-                    case "default":
-                        if direction == "clockwise":
-                            self.dislocate(self._falling_piece_pos[2])
-                            self.allocate(
-                                (
-                                    self._falling_piece_pos[1][0] - 1,
-                                    self._falling_piece_pos[1][1],
-                                ),
-                            )
+        if self._active is None:
+            return
+        candidate = self._active.rotated(direction)
+        self._replace_active(candidate)
 
     def is_empty(self) -> bool:
         for row in self.matrix:
@@ -55,7 +27,7 @@ class Board:
         return True
 
     def allocate(self, pos: tuple[int, int]):
-        if (pos[0] > 20) or (pos[1] > 10):
+        if (pos[0] >= 20) or (pos[1] >= 10):
             raise OutOfRangePlacement
         if (pos[0] < 0) or (pos[1] < 0):
             raise NegativePlacementNotAllowed
@@ -68,51 +40,58 @@ class Board:
         # todo : out_of_the_board_allocation_exception
 
     def dislocate(self, pos: tuple[int, int]):
-        if (pos[0] > 20) or (pos[1] > 10):
+        if (pos[0] >= 20) or (pos[1] >= 10):
             raise OutOfRangePlacement
         if (pos[0] < 0) or (pos[1] < 0):
             raise NegativePlacementNotAllowed
         self.matrix[pos[0]][pos[1]] = 0
 
-    def generate_tetromino(self, tetrominoe: str, pos: tuple[int, int]) -> int:
-        p = Piece(self)
-        match tetrominoe.lower():
-            case "i":
-                p.I(pos)
-            case "o":
-                p.O(pos)
-            case "l":
-                p.L(pos)
-            case "j":
-                p.J(pos)
-            case "t":
-                p.T(pos)
-            case "z":
-                p.Z(pos)
-            case "s":
-                p.S(pos)
-            case _:
-                raise UnknownTetrominoError
+    def _validate(self, cells, ignore=()):
+        ignored = set(ignore)
+        for row, col in cells:
+            if row < 0 or row >= 20 or col < 0 or col >= 10:
+                raise CollisionDetected
+            if (row, col) in ignored:
+                continue
+            if self.matrix[row][col]:
+                raise CollisionDetected
+
+    def _replace_active(self, new_piece: ActivePiece):
+        old_cells = self._active.cells() if self._active is not None else []
+        new_cells = new_piece.cells()
+        self._validate(new_cells, ignore=old_cells)
+        for pos in old_cells:
+            self.dislocate(pos)
+        for pos in new_cells:
+            self.allocate(pos)
+        self._active = new_piece
+
+    def generate_tetromino(self, tetrominoe: str, pos: tuple[int, int]):
+        if self._active is not None:
+            raise CantHaveTwoTetrominoesAtSameTime
+
+        piece = ActivePiece.from_placement(tetrominoe, pos)
+        cells = piece.cells()
+        for row, col in cells:
+            if row < 0 or col < 0:
+                raise NegativePlacementNotAllowed
+            if row >= 20 or col >= 10:
+                raise OutOfRangePlacement
+            if self.matrix[row][col]:
+                raise NonEmptySlotAllocation
+        for cell in cells:
+            self.allocate(cell)
+        self._active = piece
 
     def fall(self):
-        if self._falling_piece_pos is None:
+        if self._active is None:
             return
-
-        for pos in self._falling_piece_pos:
-            try:
-                if (pos[0] + 1, pos[1]) in self._falling_piece_pos:
-                    continue
-                if self.matrix[pos[0] + 1][pos[1]]:
-                    raise CollisionDetected
-            except IndexError, CollisionDetected:
-                self.set_falling_piece(None, None)
-                raise CollisionDetected
-        for pos in self._falling_piece_pos:
-            self.dislocate(pos)
-            # two seperate for loops to avoid NonEmptySlotAllocation
-        for index, pos in enumerate(self._falling_piece_pos):
-            self.allocate((pos[0] + 1, pos[1]))
-            self._falling_piece_pos[index] = (pos[0] + 1, pos[1])
+        moved = self._active.moved(1, 0)
+        try:
+            self._replace_active(moved)
+        except CollisionDetected:
+            self._active = None
+            raise
 
     def check(self):
         for row, line in enumerate(self.matrix):
